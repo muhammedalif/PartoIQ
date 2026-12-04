@@ -3,7 +3,7 @@
 <style>
 :root{--ink:#0f2a35;--mute:#5d7480;--bg:#eef3f5;--card:#fff;--line:#d3dee3;--blue:#1f6fb2;--red:#d6453d;--amb:#b87a00;--grn:#2a8f5c}
 @media(prefers-color-scheme:dark){:root{--ink:#e6eef1;--mute:#93a9b3;--bg:#0b1a21;--card:#122730;--line:#264450;--blue:#5aa9e6;--amb:#e0a526}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 header{background:#0f2a35;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 header h1{font-size:20px;margin:0;flex:1}header button{background:#ffffff22;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit}
 main{max-width:640px;margin:0 auto;padding:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
@@ -21,7 +21,7 @@ svg text{fill:var(--mute);font-size:9px}.ft{font-size:12px;color:var(--mute);tex
 </style></head><body>
 <header><button id="back" hidden>‹ Board</button><h1>PartoIQ</h1><button id="sync">Sync</button></header>
 <main id="app"></main>
-<div class="ft">Decision support only. Based on WHO modified partograph (2000): active phase from 4 cm, alert line 1 cm/h, action line 4 h to the right. Verify against your hospital protocol. v1.0</div>
+<div class="ft">Decision support only. Based on WHO modified partograph (2000): active phase from 4 cm, alert line 1 cm/h, action line 4 h to the right. Verify against your hospital protocol. v2.0</div>
 <script>
 const H=36e5,$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hm=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
@@ -30,6 +30,10 @@ const DB=(()=>{let db;const o=new Promise((r,j)=>{const q=indexedDB.open('partoi
 const tx=(m,f)=>o.then(()=>new Promise((r,j)=>{const t=db.transaction('p',m),q=f(t.objectStore('p'));t.oncomplete=()=>r(q.result);t.onerror=j}));
 return{all:()=>tx('readonly',s=>s.getAll()),put:p=>tx('readwrite',s=>s.put(p)),del:id=>tx('readwrite',s=>s.delete(id))}})();
 let P=[],cur=null;
+const AN=['IV','Entonox','Epidural','Walking epidural'];
+const anHTML=(id,c)=>`<label>Labour analgesia<select id="${id}y"><option value="no">No</option><option value="yes" ${c?'selected':''}>Yes</option></select></label><label id="${id}w" ${c?'':'hidden'}>Type<select id="${id}t">${AN.map(o=>`<option ${o===c?'selected':''}>${o}</option>`).join('')}</select></label>`;
+const getAn=id=>$('#'+id+'y').value==='yes'?$('#'+id+'t').value:null;
+const bindAn=(id,cb)=>{$('#'+id+'y').onchange=()=>{$('#'+id+'w').hidden=$('#'+id+'y').value!=='yes';cb()};$('#'+id+'t').onchange=cb};
 const last=(e,k)=>e.filter(x=>x[k]!=null).pop();
 function calc(p){
  const e=[...p.entries].sort((a,b)=>a.t-b.t),f=[],g=k=>last(e,k),now=Date.now();
@@ -70,21 +74,23 @@ function board(){
  $('#app').innerHTML=`<button class="p" id="new">+ New admission</button><h3>In labour (${act.length})</h3>${act.map(row).join('')||'<p class="ft">No active labours. Admit a patient to start a partograph.</p>'}${dn.length?`<h3>Delivered (${dn.length})</h3>`+dn.map(row).join(''):''}`;
  $('#new').onclick=newForm;document.querySelectorAll('.pt').forEach(x=>x.onclick=()=>{cur=x.dataset.id;patient()})}
 function newForm(){
- $('#app').innerHTML=`<div class="card"><h3>New admission</h3><label>Name<input id="n"></label><div class="grid"><label>UHID / IP no.<input id="u"></label><label>Gestation (weeks)<input id="ga" type="number" inputmode="numeric"></label><label>Gravida<input id="g" type="number" inputmode="numeric"></label><label>Para<input id="pa" type="number" inputmode="numeric"></label></div><label>Membranes<select id="rom"><option>Intact</option><option>Ruptured</option></select></label><br><button class="p" id="ok">Start partograph</button> <br><br><button class="g" id="cn">Cancel</button></div>`;
- $('#cn').onclick=board;$('#ok').onclick=async()=>{if(!$('#n').value.trim())return $('#n').focus();const p={id:crypto.randomUUID(),name:$('#n').value.trim(),uhid:$('#u').value,ga:$('#ga').value,g:$('#g').value,p:$('#pa').value,rom:$('#rom').value,entries:[],created:Date.now()};await DB.put(p);P.push(p);cur=p.id;patient()}}
+ $('#app').innerHTML=`<div class="card"><h3>New admission</h3><label>Name<input id="n"></label><div class="grid"><label>UHID / IP no.<input id="u"></label><label>Gestation (weeks)<input id="ga" type="number" inputmode="numeric"></label><label>Gravida<input id="g" type="number" inputmode="numeric"></label><label>Para<input id="pa" type="number" inputmode="numeric"></label></div><label>Membranes<select id="rom"><option>Intact</option><option>Ruptured</option></select></label>${anHTML('a',null)}<br><button class="p" id="ok">Start partograph</button> <br><br><button class="g" id="cn">Cancel</button></div>`;
+ $('#cn').onclick=board;bindAn('a',()=>{});$('#ok').onclick=async()=>{if(!$('#n').value.trim())return $('#n').focus();const p={id:crypto.randomUUID(),name:$('#n').value.trim(),uhid:$('#u').value,ga:$('#ga').value,g:$('#g').value,p:$('#pa').value,rom:$('#rom').value,an:getAn('a'),entries:[],created:Date.now()};await DB.put(p);P.push(p);cur=p.id;patient()}}
 const nowL=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
 function patient(){
  const p=P.find(x=>x.id===cur);if(!p)return board();$('#back').hidden=false;const c=calc(p);
  const fld=(id,l,ex='')=>`<label>${l}<input id="${id}" type="number" inputmode="decimal" ${ex}></label>`;
  const sel=(id,l,o)=>`<label>${l}<select id="${id}"><option value="">–</option>${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`;
- $('#app').innerHTML=`<div class="card"><b>${esc(p.name)}</b> <small>${esc(p.uhid)} · G${esc(p.g)}P${esc(p.p)} · ${esc(p.ga)} wk · membranes ${esc(p.rom)}</small></div><div id="st"></div><div class="card">${chart(c)}</div>
+ $('#app').innerHTML=`<div class="card"><b>${esc(p.name)}</b> <small>${esc(p.uhid)} · G${esc(p.g)}P${esc(p.p)} · ${esc(p.ga)} wk · membranes ${esc(p.rom)} · analgesia <span id="anl">${esc(p.an||'none')}</span></small></div>${p.done?'':`<div class="card noprint">${anHTML('e',p.an)}</div>`}<div id="st"></div><div class="card">${chart(c)}</div>
  ${p.done?`<div class="card">Delivered ${new Date(p.done.t).toLocaleString()} (${esc(p.done.mode)})</div>`:`<form class="card" id="entry"><b>New observation</b><label>Time<input id="t" type="datetime-local" value="${nowL()}"></label><div class="grid g3">${fld('fhr','FHR bpm')}${fld('cx','Contractions /10 min')}${sel('cxd','Length',[[0,'<20 s'],[1,'20–40 s'],[2,'>40 s']])}${fld('dil','Dilatation cm','min=0 max=10 step=0.5')}${sel('ds','Descent (fifths)',[0,1,2,3,4,5].map(v=>[v,v+'/5']))}${sel('liq','Liquor',[['I','Intact'],['C','Clear'],['M','Meconium'],['B','Blood'],['A','Absent']])}${sel('mou','Moulding',[0,1,2,3].map(v=>[v,'+'.repeat(v)||'0']))}${fld('pulse','Pulse')}${fld('temp','Temp °C','step=0.1')}${fld('sbp','BP systolic')}${fld('dbp','BP diastolic')}${fld('oxy','Oxytocin mU/min')}</div><label>Notes<input id="nt"></label><br><button class="p">Save observation</button></form>
- <div class="card noprint grid"><button class="g" id="dl">Mark delivered</button><button class="g" id="pr">Print / PDF</button><button class="g" id="del" style="grid-column:1/3;color:var(--red)">Delete patient</button></div>`}
+ <div class="card noprint grid"><button class="g" id="dl">Mark delivered</button><button class="g" id="pr">Print / PDF</button><div id="dm" hidden style="grid-column:1/3"><label>Mode of delivery<select id="dmode"><option>Vaginal delivery</option><option>LSCS</option></select></label><br><button class="p" id="dok">Confirm delivery</button></div><button class="g" id="del" style="grid-column:1/3;color:var(--red)">Delete patient</button></div>`}
  <div class="card"><b>Log</b><div style="overflow-x:auto"><table><tr><th>Time</th><th>FHR</th><th>Ctx</th><th>Cx</th><th>Desc</th><th>Liq</th><th>Mou</th><th>BP</th><th>Pulse</th><th>T</th><th>Oxy</th></tr>${c.e.map(x=>`<tr><td>${hm(x.t)}</td><td>${x.fhr??''}</td><td>${x.cx??''}</td><td>${x.dil??''}</td><td>${x.ds!=null?x.ds+'/5':''}</td><td>${x.liq??''}</td><td>${x.mou??''}</td><td>${x.sbp?x.sbp+'/'+x.dbp:''}</td><td>${x.pulse??''}</td><td>${x.temp??''}</td><td>${x.oxy??''}</td></tr>${x.nt?`<tr><td colspan=11 style="text-align:left;color:var(--mute)">${esc(x.nt)}</td></tr>`:''}`).join('')}</table></div></div>`;
  paintSt();
  if(!p.done){$('#entry').onsubmit=async ev=>{ev.preventDefault();const v=id=>$('#'+id).value,n=id=>v(id)===''?null:+v(id),o={t:new Date(v('t')).getTime(),fhr:n('fhr'),cx:n('cx'),cxd:n('cxd'),dil:n('dil'),ds:n('ds'),liq:v('liq')||null,mou:n('mou'),pulse:n('pulse'),temp:n('temp'),sbp:n('sbp'),dbp:n('dbp'),oxy:n('oxy'),nt:v('nt')};
   if(Object.entries(o).every(([k,x])=>k==='t'||x==null||x===''))return;p.entries.push(o);await DB.put(p);patient();window.scrollTo(0,0)};
-  $('#dl').onclick=async()=>{const m=prompt('Mode of delivery: SVD, Assisted, or LSCS');if(m){p.done={t:Date.now(),mode:m};await DB.put(p);patient()}};
+  bindAn('e',async()=>{p.an=getAn('e');$('#anl').textContent=p.an||'none';await DB.put(p)});
+  $('#dl').onclick=()=>{$('#dm').hidden=!$('#dm').hidden};
+  $('#dok').onclick=async()=>{p.done={t:Date.now(),mode:$('#dmode').value};await DB.put(p);patient()};
   $('#del').onclick=async()=>{if(confirm('Delete this patient and all entries?')){await DB.del(p.id);P=P.filter(x=>x!==p);board()}}}
  $('#pr').onclick&&($('#pr').onclick=()=>print())}
 function paintSt(){const p=P.find(x=>x.id===cur);if(!p||!$('#st'))return;const c=calc(p);
