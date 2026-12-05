@@ -7,7 +7,7 @@ function ek(x){return x.id||x.t+':'+[x.fhr,x.dil,x.sbp,x.pulse,x.temp,x.cx,x.oxy
 function merge(a,b){const A=(a.u||0)>=(b.u||0),base=A?a:b,o=A?b:a,en={},lg={};
   (o.entries||[]).concat(base.entries||[]).forEach(x=>en[ek(x)]=x);(o.anLog||[]).concat(base.anLog||[]).forEach(x=>lg[x.t+'|'+x.type]=x);
   const log=Object.keys(lg).map(k=>lg[k]).sort((x,y)=>x.t-y.t),L=log[log.length-1];
-  return Object.assign({},base,{entries:Object.keys(en).map(k=>en[k]).sort((x,y)=>x.t-y.t),anLog:log,an:L?L.type:(base.an==null?null:base.an),anT:L?(L.type?L.t:null):(base.anT==null?null:base.anT),done:base.done||o.done||null,del:base.del||o.del||undefined,u:Math.max(a.u||0,b.u||0)})}
+  return Object.assign({},base,{entries:Object.keys(en).map(k=>en[k]).sort((x,y)=>x.t-y.t),anLog:log,an:L?L.type:(base.an==null?null:base.an),anT:L?(L.type?L.t:null):(base.anT==null?null:base.anT),done:base.done||o.done||null,pushT:base.pushT||o.pushT||undefined,del:base.del||o.del||undefined,u:Math.max(a.u||0,b.u||0)})}
 function doGet(){return ContentService.createTextOutput('PartoIQ sync ready')}
 function doPost(e){const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{const q=JSON.parse(e.postData.contents);if(q.k!==KEY)return out({error:'Wrong passcode'});
